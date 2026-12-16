@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
+import { FileUp } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/Button";
+import { ImportModal } from "@/features/budget/components/ImportModal";
 import { Tabs } from "@/components/ui/misc";
 import { useNow } from "@/hooks/useNow";
 import { AssessmentsTab } from "@/features/courses/components/AssessmentsTab";
@@ -18,11 +21,19 @@ const TABS: { value: Tab; label: string }[] = [
 
 export default function DerslerPage() {
   const [tab, setTab] = useState<Tab>("hafta");
+  const [importing, setImporting] = useState(false);
   const now = useNow();
 
   return (
     <>
-      <PageHeader title="Dersler" />
+      <PageHeader
+        title="Dersler"
+        action={
+          <Button size="sm" variant="secondary" onClick={() => setImporting(true)} aria-label="JSON içe aktar">
+            <FileUp size={14} /> İçe aktar
+          </Button>
+        }
+      />
       <Tabs value={tab} tabs={TABS} onChange={setTab} />
       {/* Tarih bilgisi tarayıcıda hazır olunca göster */}
       {now && (
@@ -33,6 +44,7 @@ export default function DerslerPage() {
           {tab === "dersler" && <CoursesTab />}
         </>
       )}
+      {importing && now && <ImportModal now={now} onClose={() => setImporting(false)} />}
     </>
   );
 }
