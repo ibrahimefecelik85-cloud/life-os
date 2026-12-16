@@ -16,6 +16,7 @@ import { useCalendarItems, type CalendarItem } from "../hooks";
 import { DayDetails } from "./DayDetails";
 import { EventFormModal } from "./EventFormModal";
 import { MonthGrid } from "./MonthGrid";
+import { CLUB_ENABLED } from "@/lib/features";
 
 type Editing =
   | { kind: "event"; item?: CalendarEvent }
@@ -148,9 +149,11 @@ export function CalendarPanel({ now, embedded = false }: { now: Date; embedded?:
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-ink-600" /> Görev
           </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-ink-900" /> Kulüp
-          </span>
+          {CLUB_ENABLED && (
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-ink-900" /> Kulüp
+            </span>
+          )}
           <span className="flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-ink-600 opacity-50" /> Soluk: ders/idman
           </span>

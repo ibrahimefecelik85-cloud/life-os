@@ -11,6 +11,7 @@ import { toISODate, weekdayOf } from "@/lib/dates";
 import { isSessionActive, SEMESTER_END_KEY } from "@/features/courses/semester";
 import { ASSESSMENT_TYPE_LABELS, CLUB_EVENT_LABELS, SESSION_KIND_LABELS } from "@/lib/labels";
 import type { Assessment, CalendarEvent, ClassSession, ClubEvent, ISODate, Todo } from "@/types";
+import { CLUB_ENABLED } from "@/lib/features";
 
 export type CalendarItem = {
   key: string;
@@ -39,7 +40,8 @@ export function useCalendarItems(from: ISODate, to: ISODate): CalendarItem[] | u
       db.events.where("date").between(from, to, true, true).toArray(),
       db.courses.toArray(),
       db.classSessions.toArray(),
-      db.clubEvents.where("date").between(from, to, true, true).toArray(),
+      // Kulüp kapalıyken etkinlikleri takvimde gösterme (veriler yerinde durur)
+      CLUB_ENABLED ? db.clubEvents.where("date").between(from, to, true, true).toArray() : Promise.resolve([] as ClubEvent[]),
       db.settings.get(SEMESTER_END_KEY),
     ]);
     const semesterEnd = typeof semEndRow?.value === "string" ? semEndRow.value : null;
