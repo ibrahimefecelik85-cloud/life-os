@@ -132,6 +132,37 @@ export interface Expense {
   date: ISODate;
   note?: string;
   createdAt: number;
+  /** Sabit (tekrarlayan) kayıttan otomatik eklendiyse onun id'si */
+  recurringId?: ID;
+}
+
+/** Tek bir gelir (harçlık, burs, maaş...). Tutar TL. */
+export interface Income {
+  id: ID;
+  amount: number;
+  source: string;
+  date: ISODate;
+  note?: string;
+  createdAt: number;
+  recurringId?: ID;
+}
+
+/**
+ * Her ay aynı gün kendiliğinden eklenen gider ya da gelir (abonelik, kira, burs...).
+ * `lastMonth`: en son eklendiği ay ("yyyy-MM"); bir sonraki ay günü gelince yeni kayıt oluşur.
+ */
+export interface RecurringItem {
+  id: ID;
+  kind: "expense" | "income";
+  title: string;
+  amount: number;
+  /** Gider için kategori */
+  categoryId?: ID;
+  /** Ayın kaçında (1–31; kısa aylarda ayın son günü) */
+  day: number;
+  lastMonth: string;
+  active: boolean;
+  createdAt: number;
 }
 
 /** Genel ayarlar (anahtar → değer), ör. aylık bütçe limiti */

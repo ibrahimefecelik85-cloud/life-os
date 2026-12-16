@@ -6,10 +6,11 @@ import { AlertTriangle, Plus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { formatTL } from "@/lib/money";
-import { sumAmounts, useMonthExpenses, useMonthlyLimit } from "../hooks";
+import { sumAmounts, useApplyRecurring, useMonthExpenses, useMonthlyLimit } from "../hooks";
 import { ExpenseFormModal } from "./ExpenseFormModal";
 
 export function BudgetTodayCard({ now }: { now: Date }) {
+  useApplyRecurring(now); // günü gelen sabit giderler bütçe sayfası açılmasa da eklensin
   const expenses = useMonthExpenses(now);
   const limit = useMonthlyLimit();
   const [adding, setAdding] = useState(false);
