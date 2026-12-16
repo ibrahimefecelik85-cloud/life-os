@@ -4,3 +4,10 @@
 
 /** Kulüp sekmesi: alt çubuk, /kulup sayfası, takvimdeki kulüp etkinlikleri ve "Kulüp" ekleme butonu */
 export const CLUB_ENABLED = false;
+
+/**
+ * Görevler bölümü: alt çubuktaki sekme, /yapilacaklar sayfası ve Bugün kartındaki "Tümü" bağlantısı.
+ * Kapalıyken görevler Bugün ekranındaki Yapılacaklar kartından eklenir, tiklenir ve düzenlenir;
+ * ileri tarihli görevler takvimde görünür. Veriler silinmez.
+ */
+export const TODOS_ENABLED = false;

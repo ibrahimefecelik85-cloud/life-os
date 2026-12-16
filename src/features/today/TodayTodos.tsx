@@ -6,6 +6,7 @@ import { ListTodo } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/misc";
 import { toISODate } from "@/lib/dates";
+import { TODOS_ENABLED } from "@/lib/features";
 import type { Todo } from "@/types";
 import { useTodos } from "@/features/todos/hooks";
 import { QuickAddTodo } from "@/features/todos/components/QuickAddTodo";
@@ -30,9 +31,15 @@ export function TodayTodos({ now }: { now: Date }) {
       title="Yapılacaklar"
       icon={<ListTodo size={16} />}
       action={
-        <Link href="/yapilacaklar" className="text-xs text-brand-600">
-          {list.length > 0 ? `${doneCount}/${list.length} · Tümü` : "Tümü"}
-        </Link>
+        TODOS_ENABLED ? (
+          <Link href="/yapilacaklar" className="text-xs text-brand-600">
+            {list.length > 0 ? `${doneCount}/${list.length} · Tümü` : "Tümü"}
+          </Link>
+        ) : list.length > 0 ? (
+          <span className="text-xs tabular-nums text-ink-500">
+            {doneCount}/{list.length}
+          </span>
+        ) : null
       }
     >
       {todos !== undefined && list.length === 0 && <EmptyState text="Bugün için görev yok." />}
