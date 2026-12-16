@@ -17,6 +17,8 @@ import type {
   ExpenseCategory,
   Habit,
   HabitLog,
+  Income,
+  RecurringItem,
   Setting,
   Todo,
 } from "@/types";
@@ -36,6 +38,8 @@ class LifeOSDB extends Dexie {
   expenses!: EntityTable<Expense, "id">;
   expenseCategories!: EntityTable<ExpenseCategory, "id">;
   settings!: EntityTable<Setting, "key">;
+  incomes!: EntityTable<Income, "id">;
+  recurring!: EntityTable<RecurringItem, "id">;
   clubEvents!: EntityTable<ClubEvent, "id">;
   clubNotes!: EntityTable<ClubNote, "id">;
 
@@ -94,6 +98,12 @@ class LifeOSDB extends Dexie {
       .stores({})
       .upgrade((tx) => seedSemesterEnd(tx));
 
+    // Sürüm 9: gelirler ve sabit (her ay tekrarlayan) gider/gelirler
+    this.version(9).stores({
+      incomes: "id, date",
+      recurring: "id",
+    });
+
     // Veritabanı ilk kez oluşturulduğunda başlangıç verilerini ekle
     this.on("populate", async (tx) => {
       await seedFall2026(tx); // dersler + program + sınavlar
@@ -149,4 +159,6 @@ export const ALL_TABLES = [
   "settings",
   "clubEvents",
   "clubNotes",
+  "incomes",
+  "recurring",
 ] as const;

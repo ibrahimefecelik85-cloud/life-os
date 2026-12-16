@@ -45,7 +45,7 @@ src/
 │   ├── courses/         #   api.ts (veri işlemleri) · hooks.ts (veri okuma) · components/
 │   ├── todos/
 │   ├── club/            #   kulüp etkinlikleri ve gelişmeler
-│   ├── budget/          #   harcamalar, kategoriler, grafikler
+│   ├── budget/          #   harcamalar, gelirler, sabit gider/gelirler, kategoriler, grafikler
 │   ├── weather/
 │   ├── today/           #   Bugün ekranının kartları
 │   └── backup/
@@ -62,6 +62,20 @@ Kod: `src/features/sync/engine.ts` (cihaz), `src/app/api/sync/route.ts` + `src/l
 
 Kurulum: Vercel'e `SYNC_PASSWORD` ekle → Redeploy → **önce en güncel verinin olduğu cihazda** Ayarlar → Bulut senkronizasyonu → Bağlan
 (bulut boşsa veriler yüklenir), sonra diğer cihazda Bağlan (buluttakiler o cihaza alınır).
+
+## Bütçe
+
+- **Gelir ve bakiye:** harçlık, burs gibi gelirler girilir; ayın net'i (gelir − gider) ve toplam bakiye görünür.
+  Elindeki mevcut parayı bakiyeye katmak için bir kerelik "Başlangıç bakiyesi" adlı bir gelir ekleyebilirsin.
+- **Sabit gider/gelirler:** ayın belirli günü kendiliğinden eklenir (uygulama kapalıyken kaçan aylar da).
+  Eklenen kaydın kimliği sabittir (`rec-<id>-<ay>`), bu yüzden iki cihazda aynı anda çalışsa da çift kayıt olmaz.
+- **Karşılaştırma:** son 6 ayın harcama sütunları (dokununca o aya gider) ve geçen aya göre kategori bazında artış/azalış.
+  İçinde bulunulan ay, geçen ayın aynı dönemiyle karşılaştırılır.
+- **JSON içe aktar** (Bütçe → sağ üst **İçe aktar**): banka ekstresinden çıkarılmış dosyayı yükler.
+  Biçim: `{ version: 1, exportedAt, subscriptions: [{ name, amount, currency, period, billingDay }], expenses: [{ date, merchant, category, amount, currency, source }] }`.
+  Abonelikler sabit giderlere (dosya ayındaki ödeme ekstrede olduğu için sonraki aydan itibaren), harcamalar harcamalara gider;
+  uygulamada olmayan kategoriler oluşturulur. Kimlikler içerikten üretildiği için aynı dosya iki kez yüklenirse tekrar eklenmez.
+  Kod: `src/features/budget/import.ts`. Kişisel ekstre dosyalarını depoya koyma.
 
 ## Rutin bildirimleri (iPhone)
 
@@ -87,3 +101,4 @@ Kurulum (bir kerelik):
 - [x] **Aşama 1:** Kurulum, Bugün ekranı, Dersler, Yapılacaklar, hava durumu, yedekleme, günlük rutin, aylık takvim
 - [x] **Aşama 2:** Bütçe (harcama girişi, kategoriler, aylık limit, kategori ve günlük grafikler)
 - [x] **Aşama 3:** Kulüp, PWA (telefona yükleme), rutin bildirimleri (iPhone), Vercel deploy
+- [x] **Bütçe 2:** Gelir takibi ve bakiye, sabit (her ay tekrarlayan) gider/gelirler, son 6 ay ve geçen aya göre karşılaştırma
