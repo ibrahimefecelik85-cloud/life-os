@@ -34,7 +34,7 @@ src/
 │   ├── dersler/         #   /dersler
 │   ├── takvim/          #   /takvim        Aylık takvim
 │   ├── rutin/           #   /rutin         Günlük rutin yönetimi
-│   ├── yapilacaklar/    #   /yapilacaklar  (alt çubukta gizli; Bugün → Yapılacaklar → Tümü)
+│   ├── yapilacaklar/    #   /yapilacaklar  Görevler — şu an kapalı (bkz. src/lib/features.ts)
 │   ├── kulup/           #   /kulup         Kulüp — şu an kapalı (bkz. src/lib/features.ts)
 │   ├── butce/           #   /butce         Bütçe
 │   └── ayarlar/         #   /ayarlar       Yedekleme
@@ -122,9 +122,9 @@ Kurulum (bir kerelik):
 
 `src/lib/features.ts` içindeki bayraklarla bir bölüm arayüzden kaldırılır; **verileri silinmez** (IndexedDB ve bulut senkronu aynen durur).
 Şu an **Kulüp** kapalı (`CLUB_ENABLED = false`): alt çubukta yok, `/kulup` ana ekrana yönlenir, takvimde kulüp etkinlikleri ve "Kulüp" ekleme butonu görünmez.
-**Görevler** sekmesi de alt çubukta gizli (`TODOS_TAB_ENABLED = false`); görevler Bugün ekranındaki Yapılacaklar kartından eklenir, tiklenir ve düzenlenir.
-`/yapilacaklar` sayfası kartın **Tümü** bağlantısıyla açılmaya devam eder.
-Kulüp'ü geri açmak için `true` yap, `public/sw.js`'deki `PAGES` listesine `"/kulup"`u ekle ve `VERSION`'ı artır.
+**Görevler** de kapalı (`TODOS_ENABLED = false`): alt çubukta yok, `/yapilacaklar` ana ekrana yönlenir. Görevler Bugün ekranındaki
+Yapılacaklar kartından eklenir, tiklenir ve düzenlenir; ileri tarihli görevler takvimde görünür. Görev verileri silinmez.
+Geri açmak için bayrağı `true` yap, `public/sw.js`'deki `PAGES` listesine sayfayı (`"/kulup"`, `"/yapilacaklar"`) ekle ve `VERSION`'ı artır.
 
 ## Yeni bir sekme eklemek
 

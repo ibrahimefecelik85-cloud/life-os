@@ -7,10 +7,10 @@
 // En altta: telefona gelen bildirimleri gösterme ve bildirime dokununca uygulamayı açma.
 //
 // Bu dosyayı değiştirince VERSION'ı artır: eski önbellek temizlenir.
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = `life-os-${VERSION}`;
-// "/kulup" kapalı (src/lib/features.ts); geri açılınca buraya ekle
-const PAGES = ["/", "/takvim", "/dersler", "/yapilacaklar", "/butce", "/rutin", "/ayarlar"];
+// "/kulup" ve "/yapilacaklar" kapalı (src/lib/features.ts); geri açılınca buraya ekle
+const PAGES = ["/", "/takvim", "/dersler", "/butce", "/rutin", "/ayarlar"];
 
 // Kurulumda: tüm sayfaları VE her sayfanın kullandığı JS/CSS dosyalarını önceden kaydet.
 // Böylece hiç açılmamış bir sekme bile internetsiz çalışır.

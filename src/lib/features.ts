@@ -6,8 +6,8 @@
 export const CLUB_ENABLED = false;
 
 /**
- * Görevler sekmesi (/yapilacaklar) alt çubukta görünsün mü.
- * Kapalıyken sayfa yine çalışır: Bugün ekranındaki Yapılacaklar kartının "Tümü" bağlantısıyla açılır
- * (ileri tarihli görevler sadece orada listelenir). Kart ekleme/tikleme/düzenlemeyle aynen çalışır.
+ * Görevler bölümü: alt çubuktaki sekme, /yapilacaklar sayfası ve Bugün kartındaki "Tümü" bağlantısı.
+ * Kapalıyken görevler Bugün ekranındaki Yapılacaklar kartından eklenir, tiklenir ve düzenlenir;
+ * ileri tarihli görevler takvimde görünür. Veriler silinmez.
  */
-export const TODOS_TAB_ENABLED = false;
+export const TODOS_ENABLED = false;

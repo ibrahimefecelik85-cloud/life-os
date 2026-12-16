@@ -1,6 +1,6 @@
 // Alttaki sekme çubuğunda görünen modüller.
 // Yeni sekme eklemek için: src/app altında klasör aç + buraya bir satır ekle.
-import { CLUB_ENABLED, TODOS_TAB_ENABLED } from "./features";
+import { CLUB_ENABLED, TODOS_ENABLED } from "./features";
 import { BookOpen, CalendarDays, ListTodo, Sun, Swords, Wallet, type LucideIcon } from "lucide-react";
 
 export interface AppModule {
@@ -19,5 +19,5 @@ const ALL_MODULES: AppModule[] = [
 ];
 
 // Kapalı bölümler alt çubukta görünmez (bkz. lib/features.ts)
-const HIDDEN = new Set([...(CLUB_ENABLED ? [] : ["/kulup"]), ...(TODOS_TAB_ENABLED ? [] : ["/yapilacaklar"])]);
+const HIDDEN = new Set([...(CLUB_ENABLED ? [] : ["/kulup"]), ...(TODOS_ENABLED ? [] : ["/yapilacaklar"])]);
 export const MODULES: AppModule[] = ALL_MODULES.filter((m) => !HIDDEN.has(m.href));
