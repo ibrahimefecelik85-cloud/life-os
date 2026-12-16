@@ -1,0 +1,223 @@
+// Bütçe JSON içe aktarma (ör. banka ekstresinden çıkarılmış abonelikler ve harcamalar).
+//
+// Dosya biçimi (version 1):
+//   { version: 1, exportedAt: "YYYY-MM-DD",
+//     subscriptions: [{ name, amount, currency: "TRY", period: "monthly", billingDay: number|null, note? }],
+//     expenses:      [{ date: "YYYY-MM-DD", merchant, category, amount, currency: "TRY", source }] }
+//
+// - Abonelikler → sabit giderler (recurring), harcamalar → normal harcamalar (expenses).
+// - Aynı dosya iki kez yüklenirse tekrar eklenmez: her kaydın kimliği içeriğinden üretilir
+//   (harcama: tarih + yer + tutar + kategori + dosyadaki sırası; abonelik: adı). Var olan kimlik atlanır,
+//   böylece uygulamada sonradan düzenlediğin kayıtlar da ezilmez.
+// - Dosyadaki kategori uygulamada yoksa (büyük/küçük harf fark etmez) yeni kategori olarak eklenir.
+import { addMonths, format, isValid, parseISO } from "date-fns";
+import { db } from "@/lib/db";
+import { newId } from "@/lib/id";
+import { hashOf } from "@/lib/sync/protocol";
+import type { Expense, ExpenseCategory, RecurringItem } from "@/types";
+import { monthKey } from "./api";
+
+// ---- Dosyadaki ham kayıtlar ----
+interface RawSubscription {
+  name: string;
+  amount: number;
+  billingDay: number | null;
+}
+interface RawExpense {
+  date: string;
+  merchant: string;
+  category: string;
+  amount: number;
+}
+
+/** Dosya kategorisi → uygulamadaki karşılığı (varsa). Anahtarlar küçük harf. */
+const ALIASES: Record<string, string> = { "yeme-içme": "yemek", "yeme içme": "yemek" };
+/** Yeni oluşturulacak kategoriler için simge */
+const EMOJIS: Record<string, string> = {
+  "yeme-içme": "🍽️",
+  abonelik: "🔁",
+  alışveriş: "🛍️",
+  "para gönderme": "💸",
+  fatura: "🧾",
+  okul: "📚",
+  sağlık: "💊",
+  eğitim: "🎓",
+  diğer: "📦",
+};
+const SUBSCRIPTION_CATEGORY = "Abonelik";
+
+const norm = (s: string) => s.trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, " ");
+const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && isValid(parseISO(s));
+const money = (n: number) => Math.round(n * 100) / 100;
+
+export interface ImportPlan {
+  expenses: Expense[]; // eklenecekler (yeni olanlar)
+  recurring: RecurringItem[];
+  newCategories: ExpenseCategory[];
+  skippedExpenses: number; // zaten var olanlar
+  skippedSubscriptions: number;
+  totalExpenses: number; // dosyadaki geçerli kayıt sayısı
+  totalSubscriptions: number;
+  expenseSum: number; // eklenecek harcamaların toplamı
+  dateRange: [string, string] | null;
+  /** Aboneliklerin hangi aydan itibaren otomatik ekleneceği ("yyyy-MM") */
+  recurringFrom: string;
+  warnings: string[];
+}
+
+/** Dosyayı okur, doğrular ve ne ekleneceğini hesaplar. Veritabanına YAZMAZ. */
+export async function planImport(text: string, now: Date): Promise<ImportPlan> {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("Dosya okunamadı: geçerli bir JSON değil.");
+  }
+  if (!data || typeof data !== "object") throw new Error("Dosya boş ya da biçimi tanınmadı.");
+  const d = data as Record<string, unknown>;
+  if (d.version !== 1) throw new Error(`Desteklenmeyen dosya sürümü (${String(d.version)}). Beklenen: 1.`);
+  if (!Array.isArray(d.subscriptions) && !Array.isArray(d.expenses)) {
+    throw new Error('Dosyada "subscriptions" ya da "expenses" listesi yok.');
+  }
+
+  const warnings: string[] = [];
+  const subs = parseSubscriptions(Array.isArray(d.subscriptions) ? d.subscriptions : [], warnings);
+  const exps = parseExpenses(Array.isArray(d.expenses) ? d.expenses : [], warnings);
+
+  // ---- Kategoriler: dosyadaki adı uygulamadakiyle eşleştir, yoksa yenisini planla ----
+  const existing = await db.expenseCategories.orderBy("order").toArray();
+  const byName = new Map(existing.map((c) => [norm(c.name), c]));
+  let order = (existing.at(-1)?.order ?? -1) + 1;
+  const newCategories: ExpenseCategory[] = [];
+  function categoryFor(name: string): ExpenseCategory {
+    const key = norm(name);
+    const found = byName.get(key) ?? byName.get(ALIASES[key] ?? "");
+    if (found) return found;
+    const created = { id: newId(), name: name.trim(), emoji: EMOJIS[key] ?? "📦", order: order++ };
+    byName.set(key, created);
+    newCategories.push(created);
+    return created;
+  }
+
+  // ---- Harcamalar ----
+  // Aynı gün, aynı yer, aynı tutarda iki harcama olabilir (iki kahve): dosyadaki sırasıyla ayırt edilir.
+  const seen = new Map<string, number>();
+  const candidates: Expense[] = exps.map((e) => {
+    const sig = `${e.date}|${norm(e.merchant)}|${e.amount}|${norm(e.category)}`;
+    const n = (seen.get(sig) ?? 0) + 1;
+    seen.set(sig, n);
+    return {
+      id: `imp-${hashOf(`${sig}|${n}`).toString(36)}`,
+      amount: e.amount,
+      categoryId: categoryFor(e.category).id,
+      date: e.date,
+      note: e.merchant,
+      createdAt: parseISO(e.date).getTime() + n,
+    };
+  });
+  const existingExp = new Set((await db.expenses.bulkGet(candidates.map((c) => c.id))).filter(Boolean).map((e) => e!.id));
+  const expenses = candidates.filter((c) => !existingExp.has(c.id));
+
+  // ---- Abonelikler → sabit giderler ----
+  // Dosya tarihinin ayındaki ödeme zaten harcamalarda (ekstrede) var; otomatik ekleme bir sonraki aydan başlar.
+  const exportedAt = isDate(d.exportedAt) ? parseISO(d.exportedAt) : now;
+  const lastMonth = monthKey(exportedAt > now ? now : exportedAt);
+  const subCategory = subs.length ? categoryFor(SUBSCRIPTION_CATEGORY) : null;
+  const subCandidates: RecurringItem[] = subs.map((s, i) => {
+    if (s.billingDay === null) warnings.push(`"${s.name}" için ödeme günü yok, ayın 1'i yapıldı (sonra düzenleyebilirsin).`);
+    return {
+      id: `imp-sub-${hashOf(norm(s.name)).toString(36)}`,
+      kind: "expense",
+      title: s.name,
+      amount: s.amount,
+      categoryId: subCategory!.id,
+      day: s.billingDay ?? 1,
+      lastMonth,
+      active: true,
+      createdAt: now.getTime() + i,
+    };
+  });
+  // Dosyada aynı adla iki abonelik varsa ilkini al
+  const uniqueSubs = [...new Map(subCandidates.map((s) => [s.id, s])).values()];
+  if (uniqueSubs.length < subCandidates.length) warnings.push("Aynı adlı abonelikler tek kayıt olarak eklendi.");
+  const existingRec = new Set((await db.recurring.bulkGet(uniqueSubs.map((s) => s.id))).filter(Boolean).map((r) => r!.id));
+  const recurring = uniqueSubs.filter((s) => !existingRec.has(s.id));
+
+  // Kullanılmayan yeni kategorileri ekleme (ör. tüm harcamalar zaten varsa)
+  const used = new Set([...expenses.map((e) => e.categoryId), ...recurring.map((r) => r.categoryId)]);
+  const dates = exps.map((e) => e.date).sort();
+
+  return {
+    expenses,
+    recurring,
+    newCategories: newCategories.filter((c) => used.has(c.id)),
+    skippedExpenses: candidates.length - expenses.length,
+    skippedSubscriptions: uniqueSubs.length - recurring.length,
+    totalExpenses: candidates.length,
+    totalSubscriptions: uniqueSubs.length,
+    expenseSum: money(expenses.reduce((s, e) => s + e.amount, 0)),
+    dateRange: dates.length ? [dates[0], dates[dates.length - 1]] : null,
+    recurringFrom: format(addMonths(parseISO(`${lastMonth}-01`), 1), "yyyy-MM"),
+    warnings,
+  };
+}
+
+/** Planı veritabanına yazar (tek işlem: ya hepsi ya hiçbiri) */
+export async function applyImport(plan: ImportPlan) {
+  await db.transaction("rw", db.expenses, db.expenseCategories, db.recurring, async () => {
+    if (plan.newCategories.length) await db.expenseCategories.bulkAdd(plan.newCategories);
+    // Arada başka sekmede eklenmiş olabilir: var olanları atla
+    const haveExp = new Set((await db.expenses.bulkGet(plan.expenses.map((e) => e.id))).filter(Boolean).map((e) => e!.id));
+    await db.expenses.bulkAdd(plan.expenses.filter((e) => !haveExp.has(e.id)));
+    const haveRec = new Set((await db.recurring.bulkGet(plan.recurring.map((r) => r.id))).filter(Boolean).map((r) => r!.id));
+    await db.recurring.bulkAdd(plan.recurring.filter((r) => !haveRec.has(r.id)));
+  });
+}
+
+// ---- Doğrulama ----
+function parseSubscriptions(list: unknown[], warnings: string[]): RawSubscription[] {
+  const out: RawSubscription[] = [];
+  list.forEach((raw, i) => {
+    const s = (raw ?? {}) as Record<string, unknown>;
+    const label = typeof s.name === "string" && s.name.trim() ? `"${s.name.trim()}"` : `${i + 1}. abonelik`;
+    if (typeof s.name !== "string" || !s.name.trim()) return warnings.push(`${label}: adı yok, atlandı.`);
+    if (typeof s.amount !== "number" || !(s.amount > 0)) return warnings.push(`${label}: tutar geçersiz, atlandı.`);
+    if (s.currency !== undefined && s.currency !== "TRY") return warnings.push(`${label}: para birimi ${String(s.currency)}, sadece TRY destekleniyor; atlandı.`);
+    if (s.period !== undefined && s.period !== "monthly") return warnings.push(`${label}: dönem "${String(s.period)}", sadece aylık destekleniyor; atlandı.`);
+    const day = s.billingDay;
+    const validDay = typeof day === "number" && Number.isInteger(day) && day >= 1 && day <= 31;
+    if (day != null && !validDay) warnings.push(`${label}: ödeme günü (${String(day)}) geçersiz, yok sayıldı.`);
+    out.push({
+      name: s.name.trim(),
+      amount: money(s.amount),
+      billingDay: validDay ? (day as number) : null,
+    });
+  });
+  return out;
+}
+
+function parseExpenses(list: unknown[], warnings: string[]): RawExpense[] {
+  const out: RawExpense[] = [];
+  let bad = 0;
+  let foreign = 0;
+  for (const raw of list) {
+    const e = (raw ?? {}) as Record<string, unknown>;
+    if (e.currency !== undefined && e.currency !== "TRY") {
+      foreign++;
+      continue;
+    }
+    if (!isDate(e.date) || typeof e.amount !== "number" || !(e.amount > 0)) {
+      bad++;
+      continue;
+    }
+    out.push({
+      date: e.date,
+      merchant: typeof e.merchant === "string" && e.merchant.trim() ? e.merchant.trim() : "Harcama",
+      category: typeof e.category === "string" && e.category.trim() ? e.category.trim() : "Diğer",
+      amount: money(e.amount),
+    });
+  }
+  if (bad) warnings.push(`${bad} harcamanın tarihi ya da tutarı geçersizdi, atlandı.`);
+  if (foreign) warnings.push(`${foreign} harcama TRY dışında, atlandı.`);
+  return out;
+}

@@ -4,7 +4,8 @@
 import { useMemo, useState } from "react";
 import { addMonths, differenceInCalendarMonths, endOfMonth, format, isSameMonth, startOfMonth, subMonths } from "date-fns";
 import { tr } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, Plus, Tags } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileUp, Plus, Tags } from "lucide-react";
+import { ImportModal } from "@/features/budget/components/ImportModal";
 import { BalanceCard } from "@/features/budget/components/BalanceCard";
 import { IncomeFormModal } from "@/features/budget/components/IncomeFormModal";
 import { MonthCompare } from "@/features/budget/components/MonthCompare";
@@ -40,6 +41,7 @@ type Dialog =
   | { kind: "recurring"; item?: RecurringItem }
   | { kind: "limit" }
   | { kind: "categories" }
+  | { kind: "import" }
   | null;
 
 export default function ButcePage() {
@@ -84,9 +86,14 @@ function Budget({ now }: { now: Date }) {
       <PageHeader
         title="Bütçe"
         action={
-          <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "categories" })}>
-            <Tags size={14} /> Kategoriler
-          </Button>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "import" })} aria-label="JSON içe aktar">
+              <FileUp size={14} /> İçe aktar
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "categories" })}>
+              <Tags size={14} /> Kategoriler
+            </Button>
+          </div>
         }
       />
 
@@ -164,6 +171,7 @@ function Budget({ now }: { now: Date }) {
       {dialog?.kind === "recurring" && <RecurringFormModal initial={dialog.item} now={now} onClose={close} />}
       {dialog?.kind === "limit" && <LimitModal current={limit ?? null} onClose={close} />}
       {dialog?.kind === "categories" && <CategoriesModal onClose={close} />}
+      {dialog?.kind === "import" && <ImportModal now={now} onClose={close} />}
     </>
   );
 }

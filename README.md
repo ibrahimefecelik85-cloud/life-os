@@ -71,6 +71,11 @@ Kurulum: Vercel'e `SYNC_PASSWORD` ekle → Redeploy → **önce en güncel verin
   Eklenen kaydın kimliği sabittir (`rec-<id>-<ay>`), bu yüzden iki cihazda aynı anda çalışsa da çift kayıt olmaz.
 - **Karşılaştırma:** son 6 ayın harcama sütunları (dokununca o aya gider) ve geçen aya göre kategori bazında artış/azalış.
   İçinde bulunulan ay, geçen ayın aynı dönemiyle karşılaştırılır.
+- **JSON içe aktar** (Bütçe → sağ üst **İçe aktar**): banka ekstresinden çıkarılmış dosyayı yükler.
+  Biçim: `{ version: 1, exportedAt, subscriptions: [{ name, amount, currency, period, billingDay }], expenses: [{ date, merchant, category, amount, currency, source }] }`.
+  Abonelikler sabit giderlere (dosya ayındaki ödeme ekstrede olduğu için sonraki aydan itibaren), harcamalar harcamalara gider;
+  uygulamada olmayan kategoriler oluşturulur. Kimlikler içerikten üretildiği için aynı dosya iki kez yüklenirse tekrar eklenmez.
+  Kod: `src/features/budget/import.ts`. Kişisel ekstre dosyalarını depoya koyma.
 
 ## Rutin bildirimleri (iPhone)
 
