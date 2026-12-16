@@ -77,6 +77,16 @@ Kurulum: Vercel'e `SYNC_PASSWORD` ekle → Redeploy → **önce en güncel verin
   uygulamada olmayan kategoriler oluşturulur. Kimlikler içerikten üretildiği için aynı dosya iki kez yüklenirse tekrar eklenmez.
   Kod: `src/features/budget/import.ts`. Kişisel ekstre dosyalarını depoya koyma.
 
+## Sınavlar
+
+- **İçe aktar** (Dersler ya da Bütçe → sağ üst **İçe aktar**): aynı JSON dosyasında isteğe bağlı
+  `exams: [{ title, date: "YYYY-MM-DD", time: "HH:MM"|null, location|null, note|null }]` dizisi.
+  Başlığın başındaki ders koduyla ("MATH 104 bütünleme") derse bağlanıp Dersler → Teslimler'e eklenir; ders bulunamazsa
+  takvime etkinlik olarak eklenir. Salon ve not, kaydın notuna yazılır. Tarihi geçmiş sınavlar eklenmez, aynı dosya tekrar
+  yüklenirse tekrar eklenmez.
+- **Geçmiş sınavlar silinir:** uygulama açılınca tarihi geçmiş sınav ve quiz'ler (bugünkü sınav ertesi gün) kendiliğinden silinir.
+  Ödev/proje gibi teslimlere dokunulmaz. Kod: `src/features/courses/exams.ts`.
+
 ## Rutin bildirimleri (iPhone)
 
 Saati gelen ve tiklenmemiş rutinler için telefona bildirim gider; tiklenen rutin için o gün bir daha gitmez.

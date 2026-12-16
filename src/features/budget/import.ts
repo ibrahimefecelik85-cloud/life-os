@@ -4,9 +4,13 @@
 //   { version: 1, exportedAt: "YYYY-MM-DD",
 //     subscriptions: [{ name, amount, currency: "TRY", period: "monthly", billingDay: number|null, note? }],
 //     expenses:      [{ date: "YYYY-MM-DD", merchant, category, amount, currency: "TRY", source }],
-//     incomes?:      [{ date: "YYYY-MM-DD", source, category, amount, currency: "TRY", account }] }   ← isteğe bağlı
+//     incomes?:      [{ date: "YYYY-MM-DD", source, category, amount, currency: "TRY", account }],   ← isteğe bağlı
+//     exams?:        [{ title, date: "YYYY-MM-DD", time: "HH:MM"|null, location|null, note|null }] }  ← isteğe bağlı
 //
 // - Abonelikler → sabit giderler (recurring), harcamalar → normal harcamalar (expenses), gelirler → gelirler (incomes).
+// - Sınavlar → Dersler > Teslimler (assessments). Başlığın başındaki ders koduyla ("MATH 104 bütünleme") derse bağlanır;
+//   ders bulunamazsa takvime genel etkinlik olarak eklenir. Tarihi geçmiş sınavlar eklenmez ve içe aktarırken
+//   uygulamadaki geçmiş sınav/quiz'ler silinir (bkz. courses/exams.ts).
 // - Aynı dosya iki kez yüklenirse tekrar eklenmez: her kaydın kimliği içeriğinden üretilir
 //   (harcama/gelir: tarih + yer/kaynak + tutar + kategori + dosyadaki sırası; abonelik: adı). Var olan kimlik atlanır,
 //   böylece uygulamada sonradan düzenlediğin kayıtlar da ezilmez.
@@ -15,7 +19,8 @@ import { addMonths, format, isValid, parseISO } from "date-fns";
 import { db } from "@/lib/db";
 import { newId } from "@/lib/id";
 import { hashOf } from "@/lib/sync/protocol";
-import type { Expense, ExpenseCategory, Income, RecurringItem } from "@/types";
+import type { Assessment, CalendarEvent, Expense, ExpenseCategory, Income, RecurringItem } from "@/types";
+import { pastExamIds } from "@/features/courses/exams";
 import { monthKey } from "./api";
 
 // ---- Dosyadaki ham kayıtlar ----
@@ -29,6 +34,13 @@ interface RawExpense {
   merchant: string;
   category: string;
   amount: number;
+}
+interface RawExam {
+  title: string;
+  date: string;
+  time: string | null;
+  location: string | null;
+  note: string | null;
 }
 interface RawIncome {
   date: string;
@@ -53,6 +65,9 @@ const EMOJIS: Record<string, string> = {
 };
 const SUBSCRIPTION_CATEGORY = "Abonelik";
 
+/** Başlığın başındaki ders kodu: "MATH 104 bütünleme", "CE112 ..." */
+const COURSE_CODE_RE = /^([A-Za-zÇĞİÖŞÜçğıöşü]{2,6})\s*(\d{3}[A-Za-z]?)\b/;
+const codeKey = (code: string) => code.replace(/\s+/g, "").toLocaleUpperCase("tr-TR");
 const norm = (s: string) => s.trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, " ");
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && isValid(parseISO(s));
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -61,6 +76,13 @@ export interface ImportPlan {
   expenses: Expense[]; // eklenecekler (yeni olanlar)
   incomes: Income[];
   recurring: RecurringItem[];
+  exams: Assessment[]; // derse bağlanan sınavlar
+  examEvents: CalendarEvent[]; // dersi bulunamayanlar (takvime)
+  skippedExams: number; // zaten var
+  pastExamsInFile: number; // dosyada tarihi geçmiş olanlar (eklenmez)
+  totalExams: number;
+  /** İçe aktarınca silinecek, uygulamadaki tarihi geçmiş sınav/quiz kimlikleri */
+  removePastExamIds: string[];
   newCategories: ExpenseCategory[];
   skippedExpenses: number; // zaten var olanlar
   skippedSubscriptions: number;
@@ -87,15 +109,18 @@ export async function planImport(text: string, now: Date): Promise<ImportPlan> {
   if (!data || typeof data !== "object") throw new Error("Dosya boş ya da biçimi tanınmadı.");
   const d = data as Record<string, unknown>;
   if (d.version !== 1) throw new Error(`Desteklenmeyen dosya sürümü (${String(d.version)}). Beklenen: 1.`);
-  if (!Array.isArray(d.subscriptions) && !Array.isArray(d.expenses) && !Array.isArray(d.incomes)) {
-    throw new Error('Dosyada "subscriptions", "expenses" ya da "incomes" listesi yok.');
+  if (!["subscriptions", "expenses", "incomes", "exams"].some((k) => Array.isArray(d[k]))) {
+    throw new Error('Dosyada "subscriptions", "expenses", "incomes" ya da "exams" listesi yok.');
   }
+  if (d.exams !== undefined && !Array.isArray(d.exams)) throw new Error('"exams" bir liste olmalı.');
   if (d.incomes !== undefined && !Array.isArray(d.incomes)) throw new Error('"incomes" bir liste olmalı.');
 
   const warnings: string[] = [];
   const subs = parseSubscriptions(Array.isArray(d.subscriptions) ? d.subscriptions : [], warnings);
   const exps = parseExpenses(Array.isArray(d.expenses) ? d.expenses : [], warnings);
   const incs = parseIncomes(Array.isArray(d.incomes) ? d.incomes : [], warnings);
+  const rawExams = parseExams(Array.isArray(d.exams) ? d.exams : [], warnings);
+  const today = format(now, "yyyy-MM-dd");
 
   // ---- Kategoriler: dosyadaki adı uygulamadakiyle eşleştir, yoksa yenisini planla ----
   const existing = await db.expenseCategories.orderBy("order").toArray();
@@ -179,10 +204,58 @@ export async function planImport(text: string, now: Date): Promise<ImportPlan> {
   const used = new Set([...expenses.map((e) => e.categoryId), ...recurring.map((r) => r.categoryId)]);
   const dates = [...exps, ...incs].map((e) => e.date).sort();
 
+  // ---- Sınavlar ----
+  const upcoming = rawExams.filter((e) => e.date >= today);
+  const courses = await db.courses.toArray();
+  const courseByCode = new Map(courses.map((c) => [codeKey(c.code), c]));
+  const existingAssessments = await db.assessments.toArray();
+  const examCandidates: Assessment[] = [];
+  let skippedExamCount = 0;
+  const eventCandidates: CalendarEvent[] = [];
+  upcoming.forEach((e, i) => {
+    const id = `imp-exam-${hashOf(`${norm(e.title)}|${e.date}`).toString(36)}`;
+    const notes = [e.location && `Salon: ${e.location}`, e.time ? null : "Saat belli değil", e.note].filter(Boolean).join(" · ") || undefined;
+    const m = e.title.match(COURSE_CODE_RE);
+    const course = m ? courseByCode.get(codeKey(m[1] + m[2])) : undefined;
+    if (course) {
+      const rest = e.title.slice(m![0].length).replace(/^[\s:·\-–]+/, "").trim();
+      const type: Assessment["type"] = /quiz/i.test(e.title) ? "quiz" : "sinav";
+      // Uygulamada aynı ders + gün + türde kayıt varsa (elle girilmiş olabilir) ekleme
+      const dup = existingAssessments.some((a) => a.id === id || (a.courseId === course.id && a.dueDate === e.date && a.type === type));
+      if (!dup)
+        examCandidates.push({
+          id,
+          courseId: course.id,
+          type,
+          title: rest ? rest[0].toLocaleUpperCase("tr-TR") + rest.slice(1) : type === "quiz" ? "Quiz" : "Sınav",
+          dueDate: e.date,
+          dueTime: e.time ?? undefined,
+          priority: type === "sinav" ? "yuksek" : "orta",
+          done: false,
+          notes,
+          createdAt: now.getTime() + i,
+        });
+      else skippedExamCount++;
+    } else {
+      eventCandidates.push({ id, title: e.title, date: e.date, time: e.time ?? undefined, note: notes, createdAt: now.getTime() + i });
+    }
+  });
+  const exams = examCandidates;
+  const haveEvents = new Set((await db.events.bulkGet(eventCandidates.map((e) => e.id))).filter(Boolean).map((e) => e!.id));
+  const examEvents = eventCandidates.filter((e) => !haveEvents.has(e.id));
+  if (examEvents.length) warnings.push(`${examEvents.length} sınavın dersi bulunamadı, takvime etkinlik olarak eklenecek.`);
+  const removePastExamIds = rawExams.length ? await pastExamIds(today) : [];
+
   return {
     expenses,
     incomes,
     recurring,
+    exams,
+    examEvents,
+    skippedExams: skippedExamCount + eventCandidates.length - examEvents.length,
+    pastExamsInFile: rawExams.length - upcoming.length,
+    totalExams: rawExams.length,
+    removePastExamIds,
     newCategories: newCategories.filter((c) => used.has(c.id)),
     skippedExpenses: candidates.length - expenses.length,
     skippedSubscriptions: uniqueSubs.length - recurring.length,
@@ -200,7 +273,7 @@ export async function planImport(text: string, now: Date): Promise<ImportPlan> {
 
 /** Planı veritabanına yazar (tek işlem: ya hepsi ya hiçbiri) */
 export async function applyImport(plan: ImportPlan) {
-  await db.transaction("rw", [db.expenses, db.incomes, db.expenseCategories, db.recurring], async () => {
+  await db.transaction("rw", [db.expenses, db.incomes, db.expenseCategories, db.recurring, db.assessments, db.events], async () => {
     if (plan.newCategories.length) await db.expenseCategories.bulkAdd(plan.newCategories);
     // Arada başka sekmede eklenmiş olabilir: var olanları atla
     const haveExp = new Set((await db.expenses.bulkGet(plan.expenses.map((e) => e.id))).filter(Boolean).map((e) => e!.id));
@@ -209,6 +282,11 @@ export async function applyImport(plan: ImportPlan) {
     await db.incomes.bulkAdd(plan.incomes.filter((e) => !haveInc.has(e.id)));
     const haveRec = new Set((await db.recurring.bulkGet(plan.recurring.map((r) => r.id))).filter(Boolean).map((r) => r!.id));
     await db.recurring.bulkAdd(plan.recurring.filter((r) => !haveRec.has(r.id)));
+    const haveExam = new Set((await db.assessments.bulkGet(plan.exams.map((e) => e.id))).filter(Boolean).map((e) => e!.id));
+    await db.assessments.bulkAdd(plan.exams.filter((e) => !haveExam.has(e.id)));
+    const haveEv = new Set((await db.events.bulkGet(plan.examEvents.map((e) => e.id))).filter(Boolean).map((e) => e!.id));
+    await db.events.bulkAdd(plan.examEvents.filter((e) => !haveEv.has(e.id)));
+    if (plan.removePastExamIds.length) await db.assessments.bulkDelete(plan.removePastExamIds);
   });
 }
 
@@ -280,5 +358,25 @@ function parseIncomes(list: unknown[], warnings: string[]): RawIncome[] {
   }
   if (bad) warnings.push(`${bad} gelirin tarihi ya da tutarı geçersizdi, atlandı.`);
   if (foreign) warnings.push(`${foreign} gelir TRY dışında, atlandı.`);
+  return out;
+}
+
+function parseExams(list: unknown[], warnings: string[]): RawExam[] {
+  const out: RawExam[] = [];
+  let bad = 0;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  for (const raw of list) {
+    const e = (raw ?? {}) as Record<string, unknown>;
+    const title = str(e.title);
+    if (!title || !isDate(e.date)) {
+      bad++;
+      continue;
+    }
+    const time = str(e.time);
+    const validTime = time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : null;
+    if (time && !validTime) warnings.push(`"${title}": saat (${time}) geçersiz, saatsiz eklendi.`);
+    out.push({ title, date: e.date, time: validTime, location: str(e.location), note: str(e.note) });
+  }
+  if (bad) warnings.push(`${bad} sınavın başlığı ya da tarihi geçersizdi, atlandı.`);
   return out;
 }

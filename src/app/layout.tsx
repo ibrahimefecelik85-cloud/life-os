@@ -5,6 +5,7 @@ import { AppMain } from "@/components/layout/AppMain";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { ServiceWorker } from "@/components/layout/ServiceWorker";
 import { PushSync } from "@/features/notifications/PushSync";
+import { PastExamCleanup } from "@/features/courses/PastExamCleanup";
 import { SyncManager } from "@/features/sync/SyncManager";
 import "./globals.css";
 
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ServiceWorker />
         <PushSync />
         <SyncManager />
+        <PastExamCleanup />
       </body>
     </html>
   );
