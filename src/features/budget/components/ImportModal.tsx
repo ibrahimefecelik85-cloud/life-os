@@ -48,14 +48,14 @@ export function ImportModal({ now, onClose }: { now: Date; onClose: () => void }
     }
   }
 
-  const nothingNew = plan && plan.expenses.length === 0 && plan.recurring.length === 0;
+  const nothingNew = plan && plan.expenses.length === 0 && plan.incomes.length === 0 && plan.recurring.length === 0;
   const recurringFrom = plan ? format(parseISO(`${plan.recurringFrom}-01`), "MMMM yyyy", { locale: tr }) : "";
 
   return (
     <Modal open onClose={onClose} title="JSON içe aktar">
       <div className="space-y-4">
         <p className="text-sm text-ink-600">
-          Abonelikler <b>sabit giderlere</b>, harcamalar <b>harcamalara</b> eklenir. Aynı dosyayı tekrar yüklersen daha önce eklenenler atlanır.
+          Abonelikler <b>sabit giderlere</b>, harcamalar <b>harcamalara</b>, gelirler <b>gelirlere</b> eklenir. Aynı dosyayı tekrar yüklersen daha önce eklenenler atlanır.
         </p>
 
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => handleFile(e.target.files?.[0])} />
@@ -83,6 +83,13 @@ export function ImportModal({ now, onClose }: { now: Date; onClose: () => void }
               )}
               {plan.skippedExpenses > 0 && <span className="block text-xs text-ink-500">{plan.skippedExpenses} harcama zaten var, atlanacak</span>}
             </p>
+            {plan.totalIncomes > 0 && (
+              <p>
+                <b>{plan.incomes.length}</b> yeni gelir
+                {plan.incomes.length > 0 && <> · {formatTL(plan.incomeSum)}</>}
+                {plan.skippedIncomes > 0 && <span className="block text-xs text-ink-500">{plan.skippedIncomes} gelir zaten var, atlanacak</span>}
+              </p>
+            )}
             <p>
               <b>{plan.recurring.length}</b> yeni abonelik (sabit gider)
               {plan.recurring.length > 0 && (
@@ -114,7 +121,7 @@ export function ImportModal({ now, onClose }: { now: Date; onClose: () => void }
         {done && plan && (
           <p className="flex items-start gap-1.5 text-sm text-emerald-800">
             <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
-            {plan.expenses.length} harcama ve {plan.recurring.length} abonelik eklendi.
+            {plan.expenses.length} harcama, {plan.incomes.length} gelir ve {plan.recurring.length} abonelik eklendi.
           </p>
         )}
 
