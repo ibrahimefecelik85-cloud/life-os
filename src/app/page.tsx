@@ -17,6 +17,7 @@ import { UpcomingCard } from "@/features/today/UpcomingCard";
 import { TodayTodos } from "@/features/today/TodayTodos";
 import { HabitsCard } from "@/features/habits/components/HabitsCard";
 import { BudgetTodayCard } from "@/features/budget/components/BudgetTodayCard";
+import { InboxCard } from "@/features/inbox/InboxCard";
 
 function greeting(h: number) {
   if (h < 5) return "İyi geceler";
@@ -48,6 +49,9 @@ export default function TodayPage() {
         </div>
       </div>
       <PageHeader title={now ? greeting(now.getHours()) : "Bugün"} subtitle={now ? formatLong(now) : "\u00a0"} />
+
+      {/* Gelen kutusu: bekleyen içe aktarma varsa en üstte (yoksa görünmez) */}
+      {now && <InboxCard now={now} className="mb-4" />}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
         {/* Sol sütun */}
