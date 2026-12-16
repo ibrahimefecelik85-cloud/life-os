@@ -1,31 +1,14 @@
 // Bulut senkronizasyonu uç noktası.
 // İstek:  POST { since: number, changes: SyncChange[] }   başlık: x-sync-password: <SYNC_PASSWORD>
 // Cevap:  { cursor, records }  → `since`ten sonra değişen tüm kayıtlar (bu istekte gönderilenler dahil)
-import { createHash, timingSafeEqual } from "node:crypto";
 import { isValidKey, type SyncChange } from "@/lib/sync/protocol";
 import { applyChanges, recordsSince } from "@/lib/sync/server-store";
+import { passwordOk } from "@/lib/sync/auth";
 
 export const dynamic = "force-dynamic";
 
 const MAX_CHANGES = 5000;
 const MAX_RECORD_BYTES = 50_000;
-
-/** Şifre karşılaştırması (süre farkından şifre tahmin edilemesin diye sabit zamanlı).
- *  Baştaki/sondaki boşluklar ve Vercel'e yanlışlıkla eklenen tırnaklar yok sayılır. */
-const clean = (s: string) => s.trim().replace(/^["']|["']$/g, "").trim();
-
-function passwordOk(given: string | null): boolean {
-  const expected = process.env.SYNC_PASSWORD ? clean(process.env.SYNC_PASSWORD) : "";
-  try {
-    given = given ? clean(decodeURIComponent(given)) : ""; // cihaz şifreyi kodlayarak gönderir
-  } catch {
-    return false;
-  }
-  if (!expected || !given) return false;
-  const a = createHash("sha256").update(given).digest();
-  const b = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(a, b);
-}
 
 export async function POST(req: Request) {
   if (!process.env.SYNC_PASSWORD) {

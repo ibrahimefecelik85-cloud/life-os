@@ -87,6 +87,26 @@ Kurulum: Vercel'e `SYNC_PASSWORD` ekle → Redeploy → **önce en güncel verin
 - **Geçmiş sınavlar silinir:** uygulama açılınca tarihi geçmiş sınav ve quiz'ler (bugünkü sınav ertesi gün) kendiliğinden silinir.
   Ödev/proje gibi teslimlere dokunulmaz. Kod: `src/features/courses/exams.ts`.
 
+## Gelen kutusu (dışarıdan içe aktarma)
+
+Dosya indirip **İçe aktar** demeden, içe aktarma JSON'u doğrudan uygulamaya gönderilebilir:
+
+```
+POST /api/inbox
+Content-Type: application/json
+
+{ "version": 1, "label"?: "kısa açıklama", "exportedAt"?: "YYYY-MM-DD",
+  "subscriptions"?: [...], "expenses"?: [...], "incomes"?: [...], "exams"?: [...] }   → 202 { "ok": true }
+```
+
+- Şifre gerekmez; gönderilen paket gerçek verilere yazılmaz, sadece **Bugün → Gelen kutusu**'nda bekler.
+  Orada önizlemesiyle görünür; **Onayla ve ekle** ya da **Reddet**. Onaylanınca normal içe aktarmayla aynı tekrar-ekleme koruması çalışır.
+- Kutuyu okumak/silmek bulut senkronu şifresiyle olur: kart sadece senkronu bağlı cihazlarda görünür.
+- Uç nokta hiçbir veriyi geri döndürmez (cevap sadece `{ ok: true }` ya da hata).
+- Sınırlar (`src/lib/inbox/`): sıkı şema (bilinmeyen alan, TRY dışı para, geçersiz tarih/tutar → tüm istek reddedilir),
+  en fazla 128 KB, IP başına saatte 10, toplam saatte 30 / günde 100 istek, kutuda en fazla 20 bekleyen öğe, öğeler 14 gün sonra silinir.
+- Ek ortam değişkeni gerekmez (Upstash ve `SYNC_PASSWORD` zaten var).
+
 ## Rutin bildirimleri (iPhone)
 
 Saati gelen ve tiklenmemiş rutinler için telefona bildirim gider; tiklenen rutin için o gün bir daha gitmez.
