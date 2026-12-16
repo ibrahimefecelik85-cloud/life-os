@@ -35,7 +35,7 @@ src/
 │   ├── takvim/          #   /takvim        Aylık takvim
 │   ├── rutin/           #   /rutin         Günlük rutin yönetimi
 │   ├── yapilacaklar/    #   /yapilacaklar
-│   ├── kulup/           #   /kulup         Kulüp (etkinlikler, gelişmeler, görevler)
+│   ├── kulup/           #   /kulup         Kulüp — şu an kapalı (bkz. src/lib/features.ts)
 │   ├── butce/           #   /butce         Bütçe
 │   └── ayarlar/         #   /ayarlar       Yedekleme
 ├── components/
@@ -117,6 +117,12 @@ Kurulum (bir kerelik):
 2. `npx web-push generate-vapid-keys` ile anahtar üret; Vercel → **Settings → Environment Variables**'a `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET` ekle (bkz. `.env.example`). Sonra **Redeploy**.
 3. cron-job.org'da 15 dakikada bir `https://<adres>/api/push/cron` çağıran bir iş oluştur, başlık: `Authorization: Bearer <CRON_SECRET>`.
 4. iPhone: Safari → Paylaş → Ana Ekrana Ekle → uygulamayı ana ekrandan aç → Ayarlar → **Bildirimleri aç** → **Deneme bildirimi**.
+
+## Bölümleri kapatıp açmak
+
+`src/lib/features.ts` içindeki bayraklarla bir bölüm arayüzden kaldırılır; **verileri silinmez** (IndexedDB ve bulut senkronu aynen durur).
+Şu an **Kulüp** kapalı (`CLUB_ENABLED = false`): alt çubukta yok, `/kulup` ana ekrana yönlenir, takvimde kulüp etkinlikleri ve "Kulüp" ekleme butonu görünmez.
+Geri açmak için `true` yap, `public/sw.js`'deki `PAGES` listesine `"/kulup"`u ekle ve `VERSION`'ı artır.
 
 ## Yeni bir sekme eklemek
 

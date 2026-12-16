@@ -11,6 +11,7 @@ import { useCourseMap, useSessions } from "@/features/courses/hooks";
 import { isSessionActive, useSemesterEnd } from "@/features/courses/semester";
 import type { ISODate } from "@/types";
 import type { CalendarItem } from "../hooks";
+import { CLUB_ENABLED } from "@/lib/features";
 
 /** Çerçevesiz bölüm (başka bir kartın içinde kullanılırken) */
 function PlainSection({ children }: { children: ReactNode }) {
@@ -81,7 +82,7 @@ export function DayDetails({
         </ul>
       )}
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className={`mt-3 grid gap-2 ${CLUB_ENABLED ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
         <Button variant="secondary" size="sm" onClick={() => onAdd("event")}>
           <CalendarPlus size={14} /> Etkinlik
         </Button>
@@ -91,9 +92,11 @@ export function DayDetails({
         <Button variant="secondary" size="sm" onClick={() => onAdd("todo")}>
           <ListTodo size={14} /> Görev
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => onAdd("club")}>
-          <Swords size={14} /> Kulüp
-        </Button>
+        {CLUB_ENABLED && (
+          <Button variant="secondary" size="sm" onClick={() => onAdd("club")}>
+            <Swords size={14} /> Kulüp
+          </Button>
+        )}
       </div>
     </Wrapper>
   );
