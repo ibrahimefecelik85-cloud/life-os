@@ -37,6 +37,7 @@ src/
 │   ├── yapilacaklar/    #   /yapilacaklar  Görevler — şu an kapalı (bkz. src/lib/features.ts)
 │   ├── kulup/           #   /kulup         Kulüp — şu an kapalı (bkz. src/lib/features.ts)
 │   ├── butce/           #   /butce         Bütçe
+│   ├── kodlama/         #   /kodlama       Kodlama: Python planı ve çalışma takibi
 │   └── ayarlar/         #   /ayarlar       Yedekleme
 ├── components/
 │   ├── ui/              # Genel parçalar: Card, Button, Modal, Form...
@@ -46,6 +47,7 @@ src/
 │   ├── todos/
 │   ├── club/            #   kulüp etkinlikleri ve gelişmeler
 │   ├── budget/          #   harcamalar, gelirler, sabit gider/gelirler, kategoriler, grafikler
+│   ├── coding/          #   plan.ts (7 aşamalı Python planı) · ilerleme · çalışma kayıtları
 │   ├── weather/
 │   ├── today/           #   Bugün ekranının kartları
 │   └── backup/
