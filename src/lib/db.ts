@@ -12,6 +12,8 @@ import type {
   ClassSession,
   ClubEvent,
   ClubNote,
+  CodingProgress,
+  CodingSession,
   Course,
   Expense,
   ExpenseCategory,
@@ -42,6 +44,8 @@ class LifeOSDB extends Dexie {
   recurring!: EntityTable<RecurringItem, "id">;
   clubEvents!: EntityTable<ClubEvent, "id">;
   clubNotes!: EntityTable<ClubNote, "id">;
+  codingProgress!: EntityTable<CodingProgress, "id">;
+  codingSessions!: EntityTable<CodingSession, "id">;
 
   constructor() {
     super("life-os");
@@ -104,6 +108,12 @@ class LifeOSDB extends Dexie {
       recurring: "id",
     });
 
+    // Sürüm 10: kodlama (Python planındaki ilerleme ve çalışma kayıtları; plan kodda: features/coding/plan.ts)
+    this.version(10).stores({
+      codingProgress: "id",
+      codingSessions: "id, date",
+    });
+
     // Veritabanı ilk kez oluşturulduğunda başlangıç verilerini ekle
     this.on("populate", async (tx) => {
       await seedFall2026(tx); // dersler + program + sınavlar
@@ -161,4 +171,6 @@ export const ALL_TABLES = [
   "clubNotes",
   "incomes",
   "recurring",
+  "codingProgress",
+  "codingSessions",
 ] as const;

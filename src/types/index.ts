@@ -183,3 +183,28 @@ export interface Todo {
   createdAt: number;
   completedAt?: number;
 }
+
+// ---------- Kodlama (Python öğrenme planı) ----------
+export type CodingProjectStatus = "yapilacak" | "devam" | "bitti";
+
+/**
+ * Plandaki bir konunun ya da projenin ilerlemesi. id = plandaki konu/proje id'si (ör. "s1-t3", "s1-p").
+ * Kayıt yoksa: konu yapılmadı, proje başlamadı.
+ */
+export interface CodingProgress {
+  id: string;
+  done?: boolean; // konular için
+  status?: CodingProjectStatus; // projeler için
+  note?: string;
+  updatedAt: number;
+}
+
+/** Bir çalışma oturumu: ne zaman, kaç dakika, hangi aşamada, ne yaptın */
+export interface CodingSession {
+  id: ID;
+  date: ISODate;
+  minutes: number;
+  stageId?: string;
+  note?: string;
+  createdAt: number;
+}
